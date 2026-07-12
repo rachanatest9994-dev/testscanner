@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     body { font-family: Arial, sans-serif; text-align: center; margin: 0; padding: 20px; background: #f4f4f4; }
-    #reader { width: 100%; max-width: 400px; margin: 0 auto; border-radius: 12px; overflow: hidden; }
+    #reader { display: none; width: 100%; max-width: 400px; margin: 0 auto; border-radius: 12px; overflow: hidden; }
     #result { margin-top: 20px; padding: 20px; border-radius: 10px; font-size: 20px; font-weight: bold; display: none; word-break: break-word; }
     .success { background: #d4edda; color: #155724; }
     .invalid { background: #f8d7da; color: #721c24; }
@@ -27,7 +27,6 @@
   <button id="nextBtn" style="display:none;" onclick="scanNext()">Scan Next</button>
 
   <script>
-    // PASTE your deployed Apps Script Web App URL here (ends in /exec)
     const API_URL = "https://script.google.com/macros/s/AKfycbyUROP0f_TaUHTkT0Rf1I6feFnu5GTDrTm962lwHidDWPW6Y891DktZTv_423_M9vR3/exec";
 
     let html5QrCode;
@@ -42,12 +41,24 @@
     function onScanSuccess(decodedText) {
       if (!scanning) return;
       scanning = false;
-      html5QrCode.pause(true); // fully stop video, not just processing
+      stopCamera();
 
       fetch(API_URL + "?token=" + encodeURIComponent(decodedText))
         .then(r => r.json())
         .then(showResult)
         .catch(err => showResult({ status: "invalid" }));
+    }
+
+    function stopCamera() {
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => {
+          document.getElementById('reader').style.display = 'none';
+        }).catch(() => {
+          document.getElementById('reader').style.display = 'none';
+        });
+      } else {
+        document.getElementById('reader').style.display = 'none';
+      }
     }
 
     function showResult(res) {
@@ -58,13 +69,13 @@
       else if (res.status === 'duplicate') div.innerText = res.name + " already scanned ⚠️";
       else div.innerText = "Invalid QR Code ❌";
       document.getElementById('nextBtn').style.display = 'inline-block';
+      setStatus('');
     }
 
     function scanNext() {
       document.getElementById('result').style.display = 'none';
       document.getElementById('nextBtn').style.display = 'none';
-      scanning = true;
-      html5QrCode.resume();
+      startScanner();
     }
 
     function startScanner() {
@@ -79,6 +90,8 @@
         }
 
         document.getElementById('startBtn').style.display = 'none';
+        document.getElementById('reader').style.display = 'block';
+        document.getElementById('reader').innerHTML = '';
         setStatus('Requesting camera access...');
 
         html5QrCode = new Html5Qrcode("reader");
@@ -91,10 +104,12 @@
           setStatus('Camera ready — point at a QR code.');
         }).catch(err => {
           document.getElementById('startBtn').style.display = 'inline-block';
+          document.getElementById('reader').style.display = 'none';
           setStatus('Camera error: ' + err + '. Make sure you allowed camera access, and that no other app is using the camera.', true);
         });
       } catch (err) {
         document.getElementById('startBtn').style.display = 'inline-block';
+        document.getElementById('reader').style.display = 'none';
         setStatus('Unexpected error: ' + err.message, true);
       }
     }
